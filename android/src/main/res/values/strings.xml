@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TinyASR</string>
+    <string name="subtitle">Chuyển giọng nói thành văn bản offline · Rust</string>
+    <string name="status_ready">Sẵn sàng</string>
+    <string name="status_listening">Đang nghe…</string>
+    <string name="status_loading">Đang tải mô hình…</string>
+    <string name="status_finishing">Đang hoàn tất…</string>
+    <string name="btn_record">Ghi âm</string>
+    <string name="btn_stop">Dừng</string>
+    <string name="btn_copy">Sao chép</string>
+    <string name="btn_clear">Xóa</string>
+    <string name="placeholder">Nhấn "Ghi âm" để bắt đầu chuyển giọng nói thành văn bản. Âm thanh chỉ xử lý ngay trên thiết bị.</string>
+    <string name="copied">Đã sao chép văn bản</string>
+    <string name="mic_permission_needed">Cần quyền micro để ghi âm</string>
+    <string name="lang_label">Ngôn ngữ</string>
+    <string name="footer">Mô hình tải 1 lần (~30–38 MB) · TelegramMessenger/TinyASR</string>
+</resources>

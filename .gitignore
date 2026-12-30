@@ -1,0 +1,14 @@
+/build/
+/rust/target/
+*.apk
+*.keystore
+*.jks
+*.tzf
+*.tzf.gz
+*.onnx
+*.onnx.gz
+*.bin
+*.bin.gz
+*.tpar
+*.tpar.gz
+.DS_Store

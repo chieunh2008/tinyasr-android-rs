@@ -1,0 +1,14 @@
+[package]
+name = "tinyasr-android"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Android JNI bridge for TinyASR pure-Rust speech-to-text engine"
+
+[lib]
+name = "tinyasr_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+tinyasr = { path = "../tinyasr-core" }
+jni = "0.21"
