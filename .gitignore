@@ -1,5 +1,9 @@
 /build/
 /rust/target/
+/sdk-demos/**/target/
+/sdk-demos/**/node_modules/
+/sdk-demos/**/bin/
+/sdk-demos/**/obj/
 *.apk
 *.keystore
 *.jks

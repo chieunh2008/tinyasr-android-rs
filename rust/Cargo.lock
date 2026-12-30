@@ -157,6 +157,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyasr-sdk"
+version = "1.0.0"
+dependencies = [
+ "tinyasr",
+]
+
+[[package]]
+name = "tinyasr-windows-cli"
+version = "1.0.0"
+dependencies = [
+ "tinyasr-sdk",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"

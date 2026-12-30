@@ -1,0 +1,13 @@
+[package]
+name = "tinyasr-sdk"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Cross-platform C-ABI SDK (Windows DLL / Linux SO) for TinyASR speech-to-text with built-in real-time input audio filtering"
+
+[lib]
+name = "tinyasr_sdk"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+tinyasr = { path = "../tinyasr-core" }

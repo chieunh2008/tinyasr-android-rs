@@ -55,6 +55,13 @@ ABIS="arm64-v8a" ./build.sh
 cargo test --manifest-path rust/Cargo.toml
 ```
 
+## Bản Windows (DLL SDK + CLI + Lọc âm thanh đầu vào + Demo đa ngôn ngữ)
+- **`rust/tinyasr-sdk/`**: Thư viện Rust biên dịch ra `tinyasr_sdk.dll` (Windows) / `libtinyasr_sdk.so` (Linux) kèm header C [`tinyasr_sdk.h`](rust/tinyasr-sdk/include/tinyasr_sdk.h).
+- **Bộ lọc âm thanh đầu vào** ([`rust/tinyasr-sdk/src/filter.rs`](rust/tinyasr-sdk/src/filter.rs)): khử DC offset, lọc thông cao (HPF), lọc thông thấp (LPF), noise gate mượt, AGC và soft limiter với 3 preset (`off`, `speech`, `noisy`) hoặc tuỳ chỉnh.
+- **`rust/tinyasr-windows-cli/`**: CLI `tinyasr-stt.exe` đọc file WAV, lọc nhiễu (có thể xuất `--save-filtered`), chuyển giọng nói thành văn bản.
+- **[`sdk-demos/`](sdk-demos/README.md)**: Hướng dẫn & demo đơn giản bằng **C**, **C# (.NET)**, **Python**, **Node.js**, **Go**, và **Rust**.
+- **CI Windows**: [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) tự động build `tinyasr_sdk.dll` và `tinyasr-stt.exe` trên `windows-latest`.
+
 ## Giấy phép
 - Mã nguồn `tinyasr-core` giữ nguyên giấy phép gốc **Apache-2.0** từ `dkaraush/tinyasr`.
 - Các mô hình được tải trực tiếp khi người dùng sử dụng từ `TelegramMessenger/TinyASR` (Apache-2.0) và Silero VAD (MIT).

@@ -1,0 +1,13 @@
+[package]
+name = "tinyasr-windows-cli"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Windows/desktop CLI for TinyASR speech-to-text with built-in input audio filtering"
+
+[[bin]]
+name = "tinyasr-stt"
+path = "src/main.rs"
+
+[dependencies]
+tinyasr-sdk = { path = "../tinyasr-sdk" }

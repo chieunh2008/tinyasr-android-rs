@@ -1,0 +1,7 @@
+[package]
+name = "tinyasr-rust-demo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tinyasr-sdk = { path = "../../rust/tinyasr-sdk" }
