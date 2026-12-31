@@ -1,0 +1,13 @@
+{
+  "name": "tinyasr-nodejs-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node demo.mjs",
+    "cli": "node demo.mjs --cli"
+  },
+  "dependencies": {
+    "koffi": "^2.9.0"
+  }
+}

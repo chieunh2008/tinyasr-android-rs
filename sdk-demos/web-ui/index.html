@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TinyASR Realtime Demo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #22c55e;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .title-group h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .badge.ready .dot { background: var(--success); }
+    .badge.recording { border-color: rgba(239, 68, 68, 0.5); color: #fecaca; }
+    .badge.recording .dot {
+      background: var(--danger);
+      animation: pulse 1.1s infinite;
+    }
+    .badge.loading .dot { background: var(--accent); animation: pulse 0.9s infinite; }
+    .badge.error { border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; }
+    .badge.error .dot { background: var(--danger); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .controls-grid { grid-template-columns: 1fr; }
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    select, input[type="text"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    select:focus, input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    select:disabled, input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    details.advanced {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    details.advanced summary {
+      cursor: pointer;
+      user-select: none;
+      color: var(--muted);
+    }
+
+    details.advanced summary:hover { color: var(--text); }
+
+    .advanced-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .advanced-grid { grid-template-columns: 1fr; }
+    }
+
+    .status-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .progress-wrap {
+      margin-top: 8px;
+      height: 6px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .progress-wrap.visible { display: block; }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.2s ease;
+    }
+
+    /* Audio level visualizer */
+    .meter-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+    }
+
+    .meter-label {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      min-width: 72px;
+    }
+
+    .meter-track {
+      flex: 1;
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e 0%, #38bdf8 65%, #f59e0b 90%, #ef4444 100%);
+      transition: width 0.06s linear;
+    }
+
+    .timer {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      min-width: 48px;
+      text-align: right;
+    }
+
+    /* Transcript box */
+    .transcript-card {
+      flex: 1;
+      min-height: 280px;
+      max-height: 440px;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .transcript-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .transcript-body {
+      flex: 1;
+      padding: 18px;
+      overflow-y: auto;
+      font-size: 18px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .placeholder {
+      color: var(--muted);
+      font-size: 15px;
+      font-style: italic;
+    }
+
+    .committed {
+      color: var(--text);
+    }
+
+    .partial {
+      color: var(--accent);
+      font-style: italic;
+    }
+
+    /* Action buttons */
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s, transform 0.08s, opacity 0.15s;
+    }
+
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-record {
+      flex: 1;
+      min-width: 180px;
+      height: 52px;
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-record:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-record.recording {
+      background: var(--danger);
+    }
+    .btn-record.recording:hover:not(:disabled) { background: var(--danger-hover); }
+
+    .btn-secondary {
+      height: 52px;
+      padding: 0 18px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #273549;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-group">
+        <h1>TinyASR Realtime Demo</h1>
+        <p id="backendSubtitle">Chuyển giọng nói thành văn bản trực tiếp trên thiết bị</p>
+      </div>
+      <div id="statusBadge" class="badge ready">
+        <span class="dot"></span>
+        <span id="statusBadgeText">Sẵn sàng</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="controls-grid">
+        <label class="field">
+          Ngôn ngữ
+          <select id="langSelect"></select>
+        </label>
+        <label class="field">
+          Bộ lọc âm thanh đầu vào
+          <select id="filterSelect">
+            <option value="1" selected>Speech (Khuyên dùng - lọc nhiễu + AGC)</option>
+            <option value="2">Noisy (Môi trường ồn)</option>
+            <option value="0">Off (Tắt lọc)</option>
+          </select>
+        </label>
+      </div>
+
+      <details class="advanced">
+        <summary>Tuỳ chọn đường dẫn model cục bộ (để trống sẽ tự tải từ HuggingFace)</summary>
+        <div class="advanced-grid">
+          <label class="field">
+            File ASR (.tzf)
+            <input id="asrPath" type="text" placeholder="Tự động tải theo ngôn ngữ..." />
+          </label>
+          <label class="field">
+            File VAD (silero_vad.onnx)
+            <input id="vadPath" type="text" placeholder="Tự động tải..." />
+          </label>
+        </div>
+      </details>
+
+      <div class="status-row">
+        <span id="statusMsg">Nhấn "Bắt đầu ghi âm" để thu âm từ micro và xem kết quả trực tiếp.</span>
+        <span id="sdkVersion"></span>
+      </div>
+      <div id="progressWrap" class="progress-wrap">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+    </section>
+
+    <section class="card meter-card">
+      <span class="meter-label">Âm lượng mic</span>
+      <div class="meter-track">
+        <div id="meterFill" class="meter-fill"></div>
+      </div>
+      <span id="timer" class="timer">00:00</span>
+    </section>
+
+    <section class="card transcript-card">
+      <div class="transcript-header">
+        <span>Kết quả nhận dạng trực tiếp</span>
+        <span id="wordCount">0 từ</span>
+      </div>
+      <div id="transcriptBody" class="transcript-body">
+        <span class="placeholder">Nội dung giọng nói sẽ hiển thị tại đây theo thời gian thực...</span>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="recordBtn" class="btn-record">
+        <span id="recordIcon">🎙️</span>
+        <span id="recordLabel">Bắt đầu ghi âm</span>
+      </button>
+      <button id="copyBtn" class="btn-secondary" disabled>Sao chép</button>
+      <button id="clearBtn" class="btn-secondary">Xoá</button>
+    </div>
+
+    <footer id="footerNote">TinyASR Rust SDK • 16 kHz Mono PCM • Xử lý cục bộ</footer>
+  </div>
+
+  <script>
+    const TARGET_SR = 16000;
+    const CHUNK_SAMPLES = 2560; // 160ms @ 16kHz
+
+    const langSelect = document.getElementById("langSelect");
+    const filterSelect = document.getElementById("filterSelect");
+    const asrPathInput = document.getElementById("asrPath");
+    const vadPathInput = document.getElementById("vadPath");
+    const statusBadge = document.getElementById("statusBadge");
+    const statusBadgeText = document.getElementById("statusBadgeText");
+    const statusMsg = document.getElementById("statusMsg");
+    const sdkVersionEl = document.getElementById("sdkVersion");
+    const backendSubtitle = document.getElementById("backendSubtitle");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressBar = document.getElementById("progressBar");
+    const meterFill = document.getElementById("meterFill");
+    const timerEl = document.getElementById("timer");
+    const transcriptBody = document.getElementById("transcriptBody");
+    const wordCountEl = document.getElementById("wordCount");
+    const recordBtn = document.getElementById("recordBtn");
+    const recordIcon = document.getElementById("recordIcon");
+    const recordLabel = document.getElementById("recordLabel");
+    const copyBtn = document.getElementById("copyBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    let languages = [];
+    let committedText = "";
+    let partialText = "";
+    let isRecording = false;
+    let isStarting = false;
+
+    let audioCtx = null;
+    let mediaStream = null;
+    let sourceNode = null;
+    let processorNode = null;
+    let pcmBuffer = [];
+    let pendingChunks = [];
+    let isPushing = false;
+    let timerInterval = null;
+    let progressInterval = null;
+    let startTime = 0;
+
+    function setBadge(state, text) {
+      statusBadge.className = "badge " + state;
+      statusBadgeText.textContent = text;
+    }
+
+    function appendWords(base, words) {
+      if (!Array.isArray(words)) return base;
+      let out = base;
+      for (const w of words) {
+        if (!w || !w.text) continue;
+        if (!w.join && out.length > 0 && !out.endsWith(" ") && !out.endsWith("\n")) {
+          out += " ";
+        }
+        out += w.text;
+      }
+      return out;
+    }
+
+    function applyEvents(events) {
+      if (!Array.isArray(events) || events.length === 0) return;
+      let changed = false;
+      for (const ev of events) {
+        if (ev.type === "commit") {
+          committedText = appendWords(committedText, ev.words);
+          partialText = "";
+          changed = true;
+        } else if (ev.type === "replace") {
+          committedText = appendWords("", ev.words);
+          partialText = "";
+          changed = true;
+        } else if (ev.type === "partial") {
+          let pb = appendWords("", ev.open);
+          pb = appendWords(pb, ev.tail);
+          partialText = pb;
+          changed = true;
+        }
+      }
+      if (changed) renderTranscript();
+    }
+
+    function renderTranscript() {
+      const full = (committedText + (partialText ? " " + partialText : "")).trim();
+      copyBtn.disabled = committedText.trim().length === 0;
+      const words = full ? full.split(/\s+/).length : 0;
+      wordCountEl.textContent = `${words} từ`;
+
+      if (!committedText && !partialText) {
+        transcriptBody.innerHTML =
+          '<span class="placeholder">Nội dung giọng nói sẽ hiển thị tại đây theo thời gian thực...</span>';
+        return;
+      }
+
+      transcriptBody.innerHTML = "";
+      if (committedText) {
+        const span = document.createElement("span");
+        span.className = "committed";
+        span.textContent = committedText;
+        transcriptBody.appendChild(span);
+      }
+      if (partialText) {
+        if (committedText && !committedText.endsWith(" ") && !committedText.endsWith("\n")) {
+          transcriptBody.appendChild(document.createTextNode(" "));
+        }
+        const span = document.createElement("span");
+        span.className = "partial";
+        span.textContent = partialText;
+        transcriptBody.appendChild(span);
+      }
+      transcriptBody.scrollTop = transcriptBody.scrollHeight;
+    }
+
+    function downsampleTo16k(input, inputSampleRate) {
+      if (inputSampleRate === TARGET_SR) {
+        return new Float32Array(input);
+      }
+      const ratio = inputSampleRate / TARGET_SR;
+      const outLen = Math.floor(input.length / ratio);
+      const out = new Float32Array(outLen);
+      let pos = 0;
+      for (let i = 0; i < outLen; i++) {
+        const nextPos = Math.floor((i + 1) * ratio);
+        let sum = 0;
+        let count = 0;
+        for (let j = pos; j < nextPos && j < input.length; j++) {
+          sum += input[j];
+          count++;
+        }
+        out[i] = count > 0 ? sum / count : 0;
+        pos = nextPos;
+      }
+      return out;
+    }
+
+    async function flushQueue() {
+      if (isPushing) return;
+      isPushing = true;
+      try {
+        while (pendingChunks.length > 0 && isRecording) {
+          const chunk = pendingChunks.shift();
+          const res = await fetch("/api/push", {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: chunk.buffer,
+          });
+          if (!res.ok) break;
+          const data = await res.json();
+          if (data.events) applyEvents(data.events);
+        }
+      } catch (err) {
+        console.error("Push error:", err);
+      } finally {
+        isPushing = false;
+      }
+    }
+
+    function startProgressPolling() {
+      progressWrap.classList.add("visible");
+      progressBar.style.width = "5%";
+      progressInterval = setInterval(async () => {
+        try {
+          const res = await fetch("/api/progress");
+          if (!res.ok) return;
+          const p = await res.json();
+          if (p.message) statusMsg.textContent = p.message;
+          if (typeof p.percent === "number" && p.percent >= 0) {
+            progressBar.style.width = Math.max(5, Math.min(100, p.percent)) + "%";
+          }
+        } catch (_) {}
+      }, 250);
+    }
+
+    function stopProgressPolling() {
+      if (progressInterval) {
+        clearInterval(progressInterval);
+        progressInterval = null;
+      }
+      progressWrap.classList.remove("visible");
+      progressBar.style.width = "0%";
+    }
+
+    function updateTimer() {
+      const sec = Math.floor((Date.now() - startTime) / 1000);
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      timerEl.textContent = `${mm}:${ss}`;
+    }
+
+    async function startRecording() {
+      if (isRecording || isStarting) return;
+      isStarting = true;
+      recordBtn.disabled = true;
+      langSelect.disabled = true;
+      filterSelect.disabled = true;
+      setBadge("loading", "Đang chuẩn bị...");
+      statusMsg.textContent = "Đang kiểm tra / nạp mô hình ASR...";
+      startProgressPolling();
+
+      try {
+        // Request microphone permission first so user prompt is immediate
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+
+        const selected = languages[langSelect.selectedIndex] || { code: "vi", pack: "vi" };
+        const startRes = await fetch("/api/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lang: selected.code,
+            pack: selected.pack,
+            filter_preset: Number(filterSelect.value),
+            asr_path: asrPathInput.value.trim(),
+            vad_path: vadPathInput.value.trim(),
+          }),
+        });
+        const startData = await startRes.json();
+        if (!startRes.ok || !startData.ok) {
+          throw new Error(startData.error || "Không thể khởi tạo phiên ghi âm");
+        }
+
+        stopProgressPolling();
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+        // ScriptProcessorNode works reliably on http://localhost without HTTPS/Worklet CORS issues
+        processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+
+        pcmBuffer = [];
+        pendingChunks = [];
+        isRecording = true;
+
+        processorNode.onaudioprocess = (e) => {
+          if (!isRecording) return;
+          const input = e.inputBuffer.getChannelData(0);
+
+          // Update audio level meter
+          let sumSq = 0;
+          for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
+          const rms = Math.sqrt(sumSq / input.length);
+          const pct = Math.min(100, Math.round(rms * 420));
+          meterFill.style.width = pct + "%";
+
+          const down = downsampleTo16k(input, audioCtx.sampleRate);
+          for (let i = 0; i < down.length; i++) pcmBuffer.push(down[i]);
+
+          while (pcmBuffer.length >= CHUNK_SAMPLES) {
+            const chunk = new Float32Array(pcmBuffer.splice(0, CHUNK_SAMPLES));
+            pendingChunks.push(chunk);
+          }
+          flushQueue();
+        };
+
+        sourceNode.connect(processorNode);
+        processorNode.connect(audioCtx.destination);
+
+        startTime = Date.now();
+        updateTimer();
+        timerInterval = setInterval(updateTimer, 500);
+
+        setBadge("recording", "Đang ghi âm");
+        statusMsg.textContent = `Đang lắng nghe (${selected.label})... Hãy nói vào micro.`;
+        recordBtn.classList.add("recording");
+        recordIcon.textContent = "⏹️";
+        recordLabel.textContent = "Dừng ghi âm";
+      } catch (err) {
+        stopProgressPolling();
+        cleanupAudio();
+        setBadge("error", "Lỗi");
+        statusMsg.textContent = "Lỗi: " + (err.message || err);
+        langSelect.disabled = false;
+        filterSelect.disabled = false;
+      } finally {
+        isStarting = false;
+        recordBtn.disabled = false;
+      }
+    }
+
+    function cleanupAudio() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      if (processorNode) {
+        processorNode.disconnect();
+        processorNode.onaudioprocess = null;
+        processorNode = null;
+      }
+      if (sourceNode) {
+        sourceNode.disconnect();
+        sourceNode = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      meterFill.style.width = "0%";
+    }
+
+    async function stopRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      recordBtn.disabled = true;
+      setBadge("loading", "Đang hoàn tất...");
+      statusMsg.textContent = "Đang chốt câu cuối cùng...";
+
+      cleanupAudio();
+
+      // Wait briefly for in-flight push to finish
+      while (isPushing) {
+        await new Promise((r) => setTimeout(r, 30));
+      }
+
+      // Send any remaining tail samples
+      if (pcmBuffer.length > 0) {
+        try {
+          const tail = new Float32Array(pcmBuffer);
+          pcmBuffer = [];
+          const res = await fetch("/api/push", {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: tail.buffer,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.events) applyEvents(data.events);
+          }
+        } catch (_) {}
+      }
+
+      try {
+        const res = await fetch("/api/stop", { method: "POST" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.events) applyEvents(data.events);
+        }
+      } catch (err) {
+        console.error("Stop error:", err);
+      }
+
+      partialText = "";
+      renderTranscript();
+      setBadge("ready", "Sẵn sàng");
+      statusMsg.textContent = "Đã dừng ghi âm. Nhấn nút để ghi âm tiếp.";
+      recordBtn.classList.remove("recording");
+      recordIcon.textContent = "🎙️";
+      recordLabel.textContent = "Bắt đầu ghi âm";
+      recordBtn.disabled = false;
+      langSelect.disabled = false;
+      filterSelect.disabled = false;
+    }
+
+    recordBtn.addEventListener("click", () => {
+      if (isRecording) stopRecording();
+      else startRecording();
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      const text = committedText.trim();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = "Đã sao chép ✓";
+        setTimeout(() => (copyBtn.textContent = orig), 1500);
+      } catch (_) {}
+    });
+
+    clearBtn.addEventListener("click", () => {
+      committedText = "";
+      partialText = "";
+      timerEl.textContent = "00:00";
+      renderTranscript();
+    });
+
+    async function init() {
+      try {
+        const res = await fetch("/api/info");
+        const info = await res.json();
+        backendSubtitle.textContent = `Backend: ${info.backend} • Xử lý trực tiếp trên thiết bị (on-device)`;
+        sdkVersionEl.textContent = `SDK v${info.sdk_version}`;
+        languages = info.languages || [];
+        langSelect.innerHTML = "";
+        for (const lang of languages) {
+          const opt = document.createElement("option");
+          opt.value = lang.code;
+          opt.textContent = lang.label;
+          langSelect.appendChild(opt);
+        }
+      } catch (err) {
+        setBadge("error", "Mất kết nối");
+        statusMsg.textContent = "Không kết nối được tới server demo.";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

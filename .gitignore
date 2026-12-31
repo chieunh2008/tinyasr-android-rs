@@ -2,8 +2,10 @@
 /rust/target/
 /sdk-demos/**/target/
 /sdk-demos/**/node_modules/
+/sdk-demos/.models/
 /sdk-demos/**/bin/
 /sdk-demos/**/obj/
+__pycache__/
 *.apk
 *.keystore
 *.jks

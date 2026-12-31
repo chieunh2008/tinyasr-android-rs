@@ -37,14 +37,16 @@ Mọi ngôn ngữ đều có thể dùng trực tiếp 3 preset hoặc cấu hì
 
 ## Danh sách demo & hướng dẫn từng ngôn ngữ
 
-| Ngôn ngữ | Thư mục | Cách kết nối |
+| Ngôn ngữ | Thư mục | Giao diện & cách kết nối |
 |---|---|---|
-| **C** | [`c/`](c/) | Liên kết trực tiếp `tinyasr_sdk.h` + `tinyasr_sdk.dll` / `.so` |
-| **C# (.NET)** | [`csharp/`](csharp/) | `DllImport("tinyasr_sdk")` (P/Invoke) |
-| **Python** | [`python/`](python/) | `ctypes.CDLL` (không cần cài thêm thư viện) |
-| **Node.js / JS** | [`nodejs/`](nodejs/) | `koffi` FFI (gọi trực tiếp DLL/SO) |
-| **Go** | [`go/`](go/) | `cgo` (hoặc `syscall.NewLazyDLL` trên Windows) |
-| **Rust** | [`rust/`](rust/) | Phụ thuộc trực tiếp crate `tinyasr-sdk` |
+| **Python (Web UI + Desktop Tkinter)** | [`python/`](python/) | `ctypes.CDLL` — **Web UI realtime** (`demo.py`, không cần cài thư viện ngoài) & **Desktop Tkinter** (`desktop_demo.py`, thu âm micro qua `sounddevice`) |
+| **Node.js (Web UI)** | [`nodejs/`](nodejs/) | `koffi` FFI — **Web UI realtime** (`demo.mjs`, thu âm micro trình duyệt, tự tải model) |
+| **C# (.NET 8 WinForms)** | [`csharp/`](csharp/) | `DllImport("tinyasr_sdk")` — **Windows Desktop UI realtime** (thu âm micro qua `winmm.dll`, không cần gói NuGet ngoài) |
+| **C** | [`c/`](c/) | Liên kết trực tiếp `tinyasr_sdk.h` + `tinyasr_sdk.dll` / `.so` (CLI) |
+| **Go** | [`go/`](go/) | `cgo` (hoặc `syscall.NewLazyDLL` trên Windows) (CLI) |
+| **Rust** | [`rust/`](rust/) | Phụ thuộc trực tiếp crate `tinyasr-sdk` (CLI) |
+
+> **Web UI dùng chung**: [`web-ui/index.html`](web-ui/index.html) được dùng bởi cả Python Web UI và Node.js Web UI, hỗ trợ ghi âm micro 16 kHz, thanh đo âm lượng trực tiếp, chọn ngôn ngữ, bộ lọc âm thanh và hiển thị chữ tạm thời + chữ chốt realtime.
 
 ## Quy ước bộ nhớ chung
 - Mọi chuỗi `char*` do SDK trả về (`tinyasr_sdk_last_error`, `tinyasr_sdk_langs`, `tinyasr_sdk_session_push`, `tinyasr_sdk_session_finish`, `tinyasr_sdk_file_next`, `tinyasr_sdk_lid_detect`) **phải được giải phóng** bằng `tinyasr_sdk_string_free(ptr)`.
