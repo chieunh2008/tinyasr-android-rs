@@ -122,6 +122,27 @@ class TinyAsrDesktopApp:
         )
         self.filter_combo.pack(side=tk.LEFT, padx=(8, 0), fill=tk.X, expand=True)
 
+        # Microphone input device selector
+        row_mic = tk.Frame(ctrl, bg=card)
+        row_mic.pack(fill=tk.X, pady=(10, 0))
+        tk.Label(row_mic, text="Micro đầu vào:", bg=card, fg=muted, font=("Segoe UI", 10)).pack(side=tk.LEFT)
+        self.mic_devices: list[tuple[int | None, str]] = []
+        self.mic_var = tk.StringVar(value="Mặc định hệ thống")
+        self.mic_combo = ttk.Combobox(row_mic, textvariable=self.mic_var, state="readonly")
+        self.mic_combo.pack(side=tk.LEFT, padx=(8, 6), fill=tk.X, expand=True)
+        self.refresh_mic_btn = tk.Button(
+            row_mic,
+            text="↻",
+            command=self._refresh_mics,
+            bg="#334155",
+            fg=fg,
+            relief=tk.FLAT,
+            padx=8,
+            cursor="hand2",
+        )
+        self.refresh_mic_btn.pack(side=tk.LEFT)
+        self._refresh_mics()
+
         # Optional local model paths
         row2 = tk.Frame(ctrl, bg=card)
         row2.pack(fill=tk.X, pady=(10, 0))
@@ -240,6 +261,24 @@ class TinyAsrDesktopApp:
         if path:
             self.vad_path_var.set(path)
 
+    def _refresh_mics(self):
+        prev_label = self.mic_var.get()
+        items: list[tuple[int | None, str]] = [(None, "Mặc định hệ thống")]
+        if sd is not None:
+            try:
+                for idx, dev in enumerate(sd.query_devices()):
+                    if dev.get("max_input_channels", 0) > 0:
+                        items.append((idx, f"[{idx}] {dev['name']}"))
+            except Exception:
+                pass
+        self.mic_devices = items
+        labels = [label for _, label in items]
+        self.mic_combo["values"] = labels
+        if prev_label in labels:
+            self.mic_var.set(prev_label)
+        else:
+            self.mic_combo.current(0)
+
     def _set_status(self, text: str, color: str = "#38bdf8"):
         self.root.after(0, lambda: (self.status_var.set(text), self.status_label.config(fg=color)))
 
@@ -327,11 +366,15 @@ class TinyAsrDesktopApp:
         self.record_btn.config(state=tk.DISABLED, text="Đang chuẩn bị...")
         self.lang_combo.config(state=tk.DISABLED)
         self.filter_combo.config(state=tk.DISABLED)
+        self.mic_combo.config(state=tk.DISABLED)
+        self.refresh_mic_btn.config(state=tk.DISABLED)
 
         lang_idx = max(0, self.lang_combo.current())
         lang_entry = LANGUAGES[lang_idx]
         filter_idx = max(0, self.filter_combo.current())
         filter_preset = FILTER_PRESETS[filter_idx][0]
+        mic_idx = max(0, self.mic_combo.current())
+        selected_mic_device = self.mic_devices[mic_idx][0] if mic_idx < len(self.mic_devices) else None
         asr_custom = self.asr_path_var.get().strip()
         vad_custom = self.vad_path_var.get().strip()
 
@@ -367,6 +410,7 @@ class TinyAsrDesktopApp:
                     self.audio_queue.put(bytes(indata))
 
                 self.stream = sd.RawInputStream(
+                    device=selected_mic_device,
                     samplerate=SAMPLE_RATE,
                     channels=1,
                     dtype="float32",
@@ -430,6 +474,8 @@ class TinyAsrDesktopApp:
         self.record_btn.config(state=tk.NORMAL, text="🎙️  Bắt đầu ghi âm", bg="#3b82f6", activebackground="#2563eb")
         self.lang_combo.config(state="readonly")
         self.filter_combo.config(state="readonly")
+        self.mic_combo.config(state="readonly")
+        self.refresh_mic_btn.config(state=tk.NORMAL)
         if not self.status_var.get().startswith("Lỗi:"):
             self._set_status("Đã dừng ghi âm. Nhấn nút để ghi âm tiếp.", "#38bdf8")
 

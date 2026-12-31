@@ -1,5 +1,7 @@
 /build/
+/dist/
 /rust/target/
+*.spec
 /sdk-demos/**/target/
 /sdk-demos/**/node_modules/
 /sdk-demos/.models/

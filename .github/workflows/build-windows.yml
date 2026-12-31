@@ -1,4 +1,4 @@
-name: Build Windows SDK & CLI
+name: Build Windows SDK, CLI & Demo Apps
 
 on:
   push:
@@ -15,18 +15,60 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Build tinyasr_sdk.dll and tinyasr-stt.exe
         run: cargo build --manifest-path rust/Cargo.toml -p tinyasr-sdk -p tinyasr-windows-cli --release
 
       - name: Run SDK & Audio Filter tests
         run: cargo test --manifest-path rust/Cargo.toml -p tinyasr-sdk -p tinyasr-windows-cli
 
-      - name: Upload Windows artifacts
+      - name: Build C# WinForms Demo (.exe)
+        run: |
+          dotnet publish sdk-demos/csharp/TinyAsrDemo.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist/csharp-desktop
+          Copy-Item rust/target/release/tinyasr_sdk.dll dist/csharp-desktop/
+
+      - name: Build Python Web & Desktop Tkinter Demos (.exe)
+        run: |
+          python -m pip install --upgrade pip pyinstaller sounddevice
+          pyinstaller --onefile --clean --name tinyasr-python-web --add-data "sdk-demos/web-ui/index.html;web-ui" --distpath dist/python-web sdk-demos/python/demo.py
+          Copy-Item rust/target/release/tinyasr_sdk.dll dist/python-web/
+          pyinstaller --onefile --windowed --clean --name tinyasr-python-desktop --collect-binaries sounddevice --distpath dist/python-desktop sdk-demos/python/desktop_demo.py
+          Copy-Item rust/target/release/tinyasr_sdk.dll dist/python-desktop/
+
+      - name: Package Node.js Web Demo (portable)
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/nodejs-web/web-ui | Out-Null
+          Copy-Item sdk-demos/nodejs/demo.mjs dist/nodejs-web/
+          Copy-Item sdk-demos/nodejs/package.json dist/nodejs-web/
+          Copy-Item sdk-demos/web-ui/index.html dist/nodejs-web/web-ui/
+          Copy-Item rust/target/release/tinyasr_sdk.dll dist/nodejs-web/
+          npm --prefix dist/nodejs-web install --omit=dev
+          Set-Content -Path dist/nodejs-web/start-demo.bat -Value "@echo off`r`ncd /d `"%~dp0`"`r`nnode demo.mjs %*`r`npause"
+
+      - name: Stage SDK & CLI files
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/sdk | Out-Null
+          Copy-Item rust/target/release/tinyasr_sdk.dll dist/sdk/
+          Copy-Item rust/target/release/tinyasr_sdk.dll.lib dist/sdk/
+          Copy-Item rust/target/release/tinyasr-stt.exe dist/sdk/
+          Copy-Item rust/tinyasr-sdk/include/tinyasr_sdk.h dist/sdk/
+
+      - name: Upload Windows SDK, CLI & Demo Executables
         uses: actions/upload-artifact@v4
         with:
           name: tinyasr-windows-x64
-          path: |
-            rust/target/release/tinyasr_sdk.dll
-            rust/target/release/tinyasr_sdk.dll.lib
-            rust/target/release/tinyasr-stt.exe
-            rust/tinyasr-sdk/include/tinyasr_sdk.h
+          path: dist/

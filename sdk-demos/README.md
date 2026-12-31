@@ -24,7 +24,18 @@ cargo build --manifest-path rust/Cargo.toml -p tinyasr-sdk -p tinyasr-windows-cl
 #   rust/target/release/tinyasr-stt
 ```
 
-Hoặc dùng GitHub Actions workflow `.github/workflows/build-windows.yml` để tự động build bản Windows `.dll` + `.exe` trên runner `windows-latest`.
+Hoặc chạy 1 lệnh trên Windows để build cả SDK + **file chạy `.exe` cho toàn bộ app demo** vào thư mục `dist/`:
+```powershell
+.\sdk-demos\build-demos.ps1
+# Đầu ra trong dist/:
+#   dist/csharp-desktop/TinyAsrDemo.exe
+#   dist/python-web/tinyasr-python-web.exe
+#   dist/python-desktop/tinyasr-python-desktop.exe
+#   dist/nodejs-web/start-demo.bat
+#   dist/sdk/tinyasr_sdk.dll & tinyasr-stt.exe
+```
+
+Hoặc tải bản build sẵn từ GitHub Actions workflow [`.github/workflows/build-windows.yml`](../.github/workflows/build-windows.yml) (artifact `tinyasr-windows-x64`).
 
 ## Bộ lọc âm thanh đầu vào (Audio Filter)
 Mọi ngôn ngữ đều có thể dùng trực tiếp 3 preset hoặc cấu hình tuỳ chỉnh:

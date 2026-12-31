@@ -24,7 +24,19 @@ from sdk_wrapper import (
     ensure_pack_models,
 )
 
-WEB_UI_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "web-ui", "index.html"))
+def resolve_web_ui_path() -> str:
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+        bundled = os.path.join(meipass, "web-ui", "index.html")
+        if os.path.exists(bundled):
+            return bundled
+        beside = os.path.join(os.path.dirname(sys.executable), "web-ui", "index.html")
+        if os.path.exists(beside):
+            return beside
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "web-ui", "index.html"))
+
+
+WEB_UI_PATH = resolve_web_ui_path()
 
 
 def run_cli_check(sdk: TinyAsrSdk):

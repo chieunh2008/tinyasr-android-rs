@@ -5,6 +5,7 @@ import gzip
 import json
 import os
 import shutil
+import sys
 import threading
 import urllib.request
 from typing import Callable, Optional
@@ -39,7 +40,10 @@ FILTER_PRESETS = [
 
 
 def default_models_dir() -> str:
-    d = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".models"))
+    if getattr(sys, "frozen", False):
+        d = os.path.join(os.path.dirname(sys.executable), "models")
+    else:
+        d = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".models"))
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -133,6 +137,11 @@ class TinyAsrSdk:
         candidates = []
         if explicit_path:
             candidates.append(explicit_path)
+        if getattr(sys, "frozen", False):
+            candidates.append(os.path.join(os.path.dirname(sys.executable), lib_name))
+            meipass = getattr(sys, "_MEIPASS", None)
+            if meipass:
+                candidates.append(os.path.join(meipass, lib_name))
         candidates.extend([
             os.path.join(base, lib_name),
             os.path.join(os.path.dirname(__file__), lib_name),

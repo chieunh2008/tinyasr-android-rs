@@ -219,19 +219,37 @@ internal static class ModelDownloader
     }
 }
 
+internal sealed record MicDeviceEntry(uint DeviceId, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// Zero-dependency Windows microphone recorder (16 kHz, mono, 16-bit PCM -> float32)
 /// using built-in winmm.dll waveIn API.
 /// </summary>
 internal sealed class WaveInRecorder : IDisposable
 {
-    private const uint WAVE_MAPPER = 0xFFFFFFFF;
+    public const uint WAVE_MAPPER = 0xFFFFFFFF;
     private const uint CALLBACK_FUNCTION = 0x00030000;
     private const uint WIM_DATA = 0x3C0;
     private const int BufferCount = 4;
     private const int SamplesPerBuffer = 2560; // 160ms @ 16kHz
 
     private delegate void WaveInProc(IntPtr hwi, uint uMsg, IntPtr dwInstance, IntPtr dwParam1, IntPtr dwParam2);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WAVEINCAPSW
+    {
+        public ushort wMid;
+        public ushort wPid;
+        public uint vDriverVersion;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string szPname;
+        public uint dwFormats;
+        public ushort wChannels;
+        public ushort wReserved1;
+    }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct WAVEFORMATEX
@@ -259,6 +277,12 @@ internal sealed class WaveInRecorder : IDisposable
     }
 
     [DllImport("winmm.dll")]
+    private static extern uint waveInGetNumDevs();
+
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
+    private static extern uint waveInGetDevCapsW(UIntPtr uDeviceID, out WAVEINCAPSW pwic, uint cbwic);
+
+    [DllImport("winmm.dll")]
     private static extern uint waveInOpen(out IntPtr phwi, uint uDeviceID, ref WAVEFORMATEX pwfx, WaveInProc dwCallback, IntPtr dwInstance, uint fdwOpen);
 
     [DllImport("winmm.dll")]
@@ -282,6 +306,26 @@ internal sealed class WaveInRecorder : IDisposable
     [DllImport("winmm.dll")]
     private static extern uint waveInClose(IntPtr hwi);
 
+    public static List<MicDeviceEntry> GetInputDevices()
+    {
+        var list = new List<MicDeviceEntry> { new(WAVE_MAPPER, "Mặc định hệ thống") };
+        try
+        {
+            uint count = waveInGetNumDevs();
+            uint capsSize = (uint)Marshal.SizeOf<WAVEINCAPSW>();
+            for (uint i = 0; i < count; i++)
+            {
+                if (waveInGetDevCapsW((UIntPtr)i, out var caps, capsSize) == 0)
+                {
+                    string name = string.IsNullOrWhiteSpace(caps.szPname) ? $"Micro #{i + 1}" : caps.szPname.Trim();
+                    list.Add(new MicDeviceEntry(i, $"[{i}] {name}"));
+                }
+            }
+        }
+        catch { }
+        return list;
+    }
+
     private IntPtr _hWaveIn;
     private WaveInProc? _callback;
     private readonly IntPtr[] _hdrPtrs = new IntPtr[BufferCount];
@@ -290,7 +334,7 @@ internal sealed class WaveInRecorder : IDisposable
     private volatile bool _stopping;
     private Thread? _pumpThread;
 
-    public void Start(Action<float[]> onSamples)
+    public void Start(uint deviceId, Action<float[]> onSamples)
     {
         var fmt = new WAVEFORMATEX
         {
@@ -304,7 +348,7 @@ internal sealed class WaveInRecorder : IDisposable
         };
 
         _callback = OnWaveInCallback;
-        uint rc = waveInOpen(out _hWaveIn, WAVE_MAPPER, ref fmt, _callback, IntPtr.Zero, CALLBACK_FUNCTION);
+        uint rc = waveInOpen(out _hWaveIn, deviceId, ref fmt, _callback, IntPtr.Zero, CALLBACK_FUNCTION);
         if (rc != 0)
             throw new InvalidOperationException($"Không thể mở micro (waveInOpen error {rc}).");
 
@@ -417,6 +461,8 @@ internal sealed class MainForm : Form
 {
     private readonly ComboBox _langCombo = new();
     private readonly ComboBox _filterCombo = new();
+    private readonly ComboBox _micCombo = new();
+    private readonly Button _refreshMicBtn = new();
     private readonly TextBox _asrPathBox = new();
     private readonly TextBox _vadPathBox = new();
     private readonly Label _statusLabel = new();
@@ -520,7 +566,7 @@ internal sealed class MainForm : Form
             Dock = DockStyle.Top,
             BackColor = cardBg,
             Padding = new Padding(14),
-            Height = 148,
+            Height = 184,
             Margin = new Padding(0, 8, 0, 10),
         };
 
@@ -548,8 +594,26 @@ internal sealed class MainForm : Form
         });
         _filterCombo.SelectedIndex = 0;
 
-        var lblLocal = new Label { Text = "Model cục bộ (tuỳ chọn):", ForeColor = muted, Font = new Font("Segoe UI", 9f), Location = new Point(14, 48), AutoSize = true };
-        _asrPathBox.Location = new Point(168, 45);
+        var lblMic = new Label { Text = "Micro đầu vào:", ForeColor = muted, Location = new Point(14, 50), AutoSize = true };
+        _micCombo.Location = new Point(118, 47);
+        _micCombo.Width = 544;
+        _micCombo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        _micCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+        _micCombo.BackColor = inputBg;
+        _micCombo.ForeColor = ForeColor;
+
+        _refreshMicBtn.Text = "↻";
+        _refreshMicBtn.Location = new Point(668, 46);
+        _refreshMicBtn.Size = new Size(38, 28);
+        _refreshMicBtn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _refreshMicBtn.FlatStyle = FlatStyle.Flat;
+        _refreshMicBtn.BackColor = Color.FromArgb(51, 65, 85);
+        _refreshMicBtn.ForeColor = ForeColor;
+        _refreshMicBtn.Click += (_, _) => RefreshMicrophones();
+        RefreshMicrophones();
+
+        var lblLocal = new Label { Text = "Model cục bộ (tuỳ chọn):", ForeColor = muted, Font = new Font("Segoe UI", 9f), Location = new Point(14, 86), AutoSize = true };
+        _asrPathBox.Location = new Point(168, 83);
         _asrPathBox.Width = 175;
         _asrPathBox.BackColor = inputBg;
         _asrPathBox.ForeColor = ForeColor;
@@ -557,7 +621,7 @@ internal sealed class MainForm : Form
         var btnAsr = new Button
         {
             Text = ".tzf",
-            Location = new Point(348, 44),
+            Location = new Point(348, 82),
             Size = new Size(48, 26),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(51, 65, 85),
@@ -565,7 +629,7 @@ internal sealed class MainForm : Form
         };
         btnAsr.Click += (_, _) => BrowseFile(_asrPathBox, "TinyASR Model (*.tzf)|*.tzf|All files (*.*)|*.*");
 
-        _vadPathBox.Location = new Point(406, 45);
+        _vadPathBox.Location = new Point(406, 83);
         _vadPathBox.Width = 235;
         _vadPathBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         _vadPathBox.BackColor = inputBg;
@@ -574,7 +638,7 @@ internal sealed class MainForm : Form
         var btnVad = new Button
         {
             Text = "VAD",
-            Location = new Point(648, 44),
+            Location = new Point(648, 82),
             Size = new Size(58, 26),
             Anchor = AnchorStyles.Top | AnchorStyles.Right,
             FlatStyle = FlatStyle.Flat,
@@ -585,11 +649,11 @@ internal sealed class MainForm : Form
 
         _statusLabel.Text = "Sẵn sàng. Nhấn 'Bắt đầu ghi âm' (tự tải model nếu để trống).";
         _statusLabel.ForeColor = accent;
-        _statusLabel.Location = new Point(14, 84);
+        _statusLabel.Location = new Point(14, 120);
         _statusLabel.Size = new Size(690, 22);
         _statusLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
 
-        _progressBar.Location = new Point(14, 114);
+        _progressBar.Location = new Point(14, 150);
         _progressBar.Size = new Size(690, 14);
         _progressBar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         _progressBar.Visible = false;
@@ -597,6 +661,7 @@ internal sealed class MainForm : Form
         ctrlCard.Controls.AddRange(new Control[]
         {
             lblLang, _langCombo, lblFilter, _filterCombo,
+            lblMic, _micCombo, _refreshMicBtn,
             lblLocal, _asrPathBox, btnAsr, _vadPathBox, btnVad,
             _statusLabel, _progressBar
         });
@@ -712,6 +777,16 @@ internal sealed class MainForm : Form
             target.Text = dlg.FileName;
     }
 
+    private void RefreshMicrophones()
+    {
+        uint? prevId = (_micCombo.SelectedItem as MicDeviceEntry)?.DeviceId;
+        var devices = WaveInRecorder.GetInputDevices();
+        _micCombo.Items.Clear();
+        foreach (var d in devices) _micCombo.Items.Add(d);
+        int idx = prevId.HasValue ? devices.FindIndex(d => d.DeviceId == prevId.Value) : 0;
+        _micCombo.SelectedIndex = idx >= 0 ? idx : 0;
+    }
+
     private void SetStatus(string msg, Color? color = null)
     {
         if (InvokeRequired) { BeginInvoke(() => SetStatus(msg, color)); return; }
@@ -752,10 +827,13 @@ internal sealed class MainForm : Form
         _recordBtn.Enabled = false;
         _langCombo.Enabled = false;
         _filterCombo.Enabled = false;
+        _micCombo.Enabled = false;
+        _refreshMicBtn.Enabled = false;
         _recordBtn.Text = "Đang chuẩn bị...";
 
         var langEntry = (LangEntry)_langCombo.SelectedItem!;
         var filterEntry = (FilterEntry)_filterCombo.SelectedItem!;
+        uint selectedMicId = (_micCombo.SelectedItem as MicDeviceEntry)?.DeviceId ?? WaveInRecorder.WAVE_MAPPER;
         string customAsr = _asrPathBox.Text.Trim();
         string customVad = _vadPathBox.Text.Trim();
         _cts = new CancellationTokenSource();
@@ -813,7 +891,7 @@ internal sealed class MainForm : Form
             SetProgress(null);
 
             _recorder = new WaveInRecorder();
-            _recorder.Start(OnAudioChunk);
+            _recorder.Start(selectedMicId, OnAudioChunk);
 
             _isRecording = true;
             _recordStart = DateTime.UtcNow;
@@ -828,6 +906,8 @@ internal sealed class MainForm : Form
             SetStatus($"Lỗi: {ex.Message}", Color.FromArgb(239, 68, 68));
             _langCombo.Enabled = true;
             _filterCombo.Enabled = true;
+            _micCombo.Enabled = true;
+            _refreshMicBtn.Enabled = true;
             _recordBtn.Text = "Bắt đầu ghi âm";
             _recordBtn.BackColor = Color.FromArgb(59, 130, 246);
         }
@@ -890,6 +970,8 @@ internal sealed class MainForm : Form
         _recordBtn.Enabled = true;
         _langCombo.Enabled = true;
         _filterCombo.Enabled = true;
+        _micCombo.Enabled = true;
+        _refreshMicBtn.Enabled = true;
         SetStatus("Đã dừng ghi âm. Nhấn nút để ghi âm tiếp.", Color.FromArgb(56, 189, 248));
     }
 

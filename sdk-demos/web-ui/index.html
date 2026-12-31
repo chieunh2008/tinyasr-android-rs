@@ -142,6 +142,34 @@
       cursor: not-allowed;
     }
 
+    .mic-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .mic-row label.field {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .btn-icon {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .btn-icon:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     details.advanced {
       margin-top: 12px;
       font-size: 12px;
@@ -370,6 +398,16 @@
         </label>
       </div>
 
+      <div class="mic-row">
+        <label class="field">
+          Micro đầu vào
+          <select id="micSelect">
+            <option value="">Mặc định hệ thống</option>
+          </select>
+        </label>
+        <button id="refreshMicBtn" type="button" class="btn-icon" title="Làm mới danh sách micro">↻</button>
+      </div>
+
       <details class="advanced">
         <summary>Tuỳ chọn đường dẫn model cục bộ (để trống sẽ tự tải từ HuggingFace)</summary>
         <div class="advanced-grid">
@@ -429,6 +467,8 @@
 
     const langSelect = document.getElementById("langSelect");
     const filterSelect = document.getElementById("filterSelect");
+    const micSelect = document.getElementById("micSelect");
+    const refreshMicBtn = document.getElementById("refreshMicBtn");
     const asrPathInput = document.getElementById("asrPath");
     const vadPathInput = document.getElementById("vadPath");
     const statusBadge = document.getElementById("statusBadge");
@@ -618,20 +658,27 @@
       recordBtn.disabled = true;
       langSelect.disabled = true;
       filterSelect.disabled = true;
+      micSelect.disabled = true;
+      refreshMicBtn.disabled = true;
       setBadge("loading", "Đang chuẩn bị...");
       statusMsg.textContent = "Đang kiểm tra / nạp mô hình ASR...";
       startProgressPolling();
 
       try {
         // Request microphone permission first so user prompt is immediate
+        const audioConstraints = {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: false,
+          autoGainControl: false,
+        };
+        if (micSelect.value) {
+          audioConstraints.deviceId = { exact: micSelect.value };
+        }
         mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: false,
-            autoGainControl: false,
-          },
+          audio: audioConstraints,
         });
+        refreshMics(false);
 
         const selected = languages[langSelect.selectedIndex] || { code: "vi", pack: "vi" };
         const startRes = await fetch("/api/start", {
@@ -701,6 +748,8 @@
         statusMsg.textContent = "Lỗi: " + (err.message || err);
         langSelect.disabled = false;
         filterSelect.disabled = false;
+        micSelect.disabled = false;
+        refreshMicBtn.disabled = false;
       } finally {
         isStarting = false;
         recordBtn.disabled = false;
@@ -783,6 +832,40 @@
       recordBtn.disabled = false;
       langSelect.disabled = false;
       filterSelect.disabled = false;
+      micSelect.disabled = false;
+      refreshMicBtn.disabled = false;
+    }
+
+    async function refreshMics(askPermission = false) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        if (askPermission) {
+          const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+          tmp.getTracks().forEach((t) => t.stop());
+        }
+        const prev = micSelect.value;
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter((d) => d.kind === "audioinput");
+        micSelect.innerHTML = "";
+        const defOpt = document.createElement("option");
+        defOpt.value = "";
+        defOpt.textContent = "Mặc định hệ thống";
+        micSelect.appendChild(defOpt);
+        inputs.forEach((dev, idx) => {
+          const opt = document.createElement("option");
+          opt.value = dev.deviceId;
+          opt.textContent = dev.label || `Micro #${idx + 1} (cấp quyền để xem tên)`;
+          micSelect.appendChild(opt);
+        });
+        if (prev && [...micSelect.options].some((o) => o.value === prev)) {
+          micSelect.value = prev;
+        }
+      } catch (_) {}
+    }
+
+    refreshMicBtn.addEventListener("click", () => refreshMics(true));
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+      navigator.mediaDevices.addEventListener("devicechange", () => refreshMics(false));
     }
 
     recordBtn.addEventListener("click", () => {
@@ -822,6 +905,7 @@
           opt.textContent = lang.label;
           langSelect.appendChild(opt);
         }
+        await refreshMics(false);
       } catch (err) {
         setBadge("error", "Mất kết nối");
         statusMsg.textContent = "Không kết nối được tới server demo.";

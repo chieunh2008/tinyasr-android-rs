@@ -12,8 +12,10 @@ import zlib from "node:zlib";
 import koffi from "koffi";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WEB_UI_PATH = path.resolve(__dirname, "../web-ui/index.html");
-const DEFAULT_MODELS_DIR = path.resolve(__dirname, "../.models");
+const WEB_UI_PATH = fs.existsSync(path.resolve(__dirname, "web-ui/index.html"))
+  ? path.resolve(__dirname, "web-ui/index.html")
+  : path.resolve(__dirname, "../web-ui/index.html");
+const DEFAULT_MODELS_DIR = path.resolve(__dirname, ".models");
 
 const HUB_BASE =
   "https://huggingface.co/TelegramMessenger/TinyASR/resolve/" +
